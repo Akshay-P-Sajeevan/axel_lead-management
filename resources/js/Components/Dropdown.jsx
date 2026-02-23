@@ -1,29 +1,31 @@
 import { Transition } from '@headlessui/react';
 import { Link } from '@inertiajs/react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const DropDownContext = createContext();
 
 const Dropdown = ({ children }) => {
     const [open, setOpen] = useState(false);
+    const triggerRef = useRef(null);
 
     const toggleOpen = () => {
         setOpen((previousState) => !previousState);
     };
 
     return (
-        <DropDownContext.Provider value={{ open, setOpen, toggleOpen }}>
+        <DropDownContext.Provider value={{ open, setOpen, toggleOpen, triggerRef }}>
             <div className="relative">{children}</div>
         </DropDownContext.Provider>
     );
 };
 
 const Trigger = ({ children }) => {
-    const { open, setOpen, toggleOpen } = useContext(DropDownContext);
+    const { open, setOpen, toggleOpen, triggerRef } = useContext(DropDownContext);
 
     return (
         <>
-            <div onClick={toggleOpen}>{children}</div>
+            <div ref={triggerRef} onClick={toggleOpen}>{children}</div>
 
             {open && (
                 <div
@@ -41,49 +43,58 @@ const Content = ({
     contentClasses = 'py-1 bg-white',
     children,
 }) => {
-    const { open, setOpen } = useContext(DropDownContext);
+    const { open, setOpen, triggerRef } = useContext(DropDownContext);
+    const [position, setPosition] = useState(null);
 
-    let alignmentClasses = 'origin-top';
+    useLayoutEffect(() => {
+        if (!open || !triggerRef.current) {
+            setPosition(null);
+            return;
+        }
+        const rect = triggerRef.current.getBoundingClientRect();
+        const gap = 8;
+        if (align === 'right') {
+            setPosition({
+                top: rect.bottom + gap,
+                right: window.innerWidth - rect.right,
+                left: 'auto',
+            });
+        } else {
+            setPosition({
+                top: rect.bottom + gap,
+                left: rect.left,
+                right: 'auto',
+            });
+        }
+    }, [open, align]);
 
-    if (align === 'left') {
-        alignmentClasses = 'ltr:origin-top-left rtl:origin-top-right start-0';
-    } else if (align === 'right') {
-        alignmentClasses = 'ltr:origin-top-right rtl:origin-top-left end-0';
-    }
+    let widthClasses = width === '48' ? 'w-48' : '';
 
-    let widthClasses = '';
-
-    if (width === '48') {
-        widthClasses = 'w-48';
-    }
-
-    return (
-        <>
-            <Transition
-                show={open}
-                enter="transition ease-out duration-200"
-                enterFrom="opacity-0 scale-95"
-                enterTo="opacity-100 scale-100"
-                leave="transition ease-in duration-75"
-                leaveFrom="opacity-100 scale-100"
-                leaveTo="opacity-0 scale-95"
+    const dropdownContent = (
+        <Transition
+            show={open}
+            enter="transition ease-out duration-200"
+            enterFrom="opacity-0 scale-95"
+            enterTo="opacity-100 scale-100"
+            leave="transition ease-in duration-75"
+            leaveFrom="opacity-100 scale-100"
+            leaveTo="opacity-0 scale-95"
+        >
+            <div
+                className={`fixed z-50 rounded-xl border border-slate-200 bg-white py-1 shadow-xl origin-top-right ${widthClasses}`}
+                style={position ? { top: position.top, left: position.left, right: position.right } : { visibility: 'hidden' }}
+                onClick={() => setOpen(false)}
             >
-                <div
-                    className={`absolute z-50 mt-2 rounded-xl border border-slate-200 bg-white py-1 shadow-xl ${alignmentClasses} ${widthClasses}`}
-                    onClick={() => setOpen(false)}
-                >
-                    <div
-                        className={
-                            `rounded-xl overflow-hidden ` +
-                            contentClasses
-                        }
-                    >
-                        {children}
-                    </div>
+                <div className={`rounded-xl overflow-hidden ${contentClasses}`}>
+                    {children}
                 </div>
-            </Transition>
-        </>
+            </div>
+        </Transition>
     );
+
+    return typeof document !== 'undefined'
+        ? createPortal(dropdownContent, document.body)
+        : null;
 };
 
 const DropdownLink = ({ className = '', children, ...props }) => {

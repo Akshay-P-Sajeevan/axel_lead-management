@@ -52,7 +52,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                         </svg>
                                     </button>
                                 </Dropdown.Trigger>
-                                <Dropdown.Content>
+                                <Dropdown.Content align="left">
                                     <Dropdown.Link href={route('profile.edit')}>Profile</Dropdown.Link>
                                     <Dropdown.Link href={route('logout')} method="post" as="button">
                                         Log Out
